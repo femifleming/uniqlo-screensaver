@@ -5,7 +5,10 @@
 set -euo pipefail
 M="$1"; rm -rf "$M"
 mkdir -p "$M"/uniqlock/{season1,season3,season4,sound} "$M"/calendar "$M"/wakeup "$M"/weather "$M"/bgm
-vid() { ffmpeg -nostdin -loglevel error -y "$@" -c:v libx264 -preset veryfast -crf 38 -pix_fmt yuv420p -r 24 -an -movflags +faststart; }
+vid() {   # vid <input args...> <output.mp4>: H.264 yuv420p like the real media (the output must come last)
+  local out="${@: -1}"; local n=$(($# - 1))
+  ffmpeg -nostdin -loglevel error -y "${@:1:$n}" -c:v libx264 -preset veryfast -crf 30 -pix_fmt yuv420p -r 24 -an -movflags +faststart "$out"
+}
 aud() { ffmpeg -nostdin -loglevel error -y -f lavfi -i "sine=f=$1:d=3" -c:a libmp3lame -b:a 32k -ac 1 "$2"; }
 vid -f lavfi -i testsrc2=s=960x540:d=5:r=24 "$M/uniqlock/season1/d1.mp4"
 vid -f lavfi -i smptehdbars=s=960x540:d=5:r=24 "$M/uniqlock/season1/d2.mp4"

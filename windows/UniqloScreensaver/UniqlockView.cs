@@ -126,11 +126,13 @@ sealed class UniqlockView : Grid, IUniqlockView
     readonly AudioTrack music = new(), chime = new();
     readonly DispatcherTimer timer = new(DispatcherPriority.Render);
     readonly UniqlockEngine engine;
+    readonly IClock clock;
     int gen;
 
     public UniqlockView(string media, IClock clock, bool sound)
     {
         this.media = media;
+        this.clock = clock;
         music.Enabled = chime.Enabled = sound;
         engine = new UniqlockEngine(this, clock, media);
         Background = Brushes.White;
@@ -160,7 +162,7 @@ sealed class UniqlockView : Grid, IUniqlockView
     /// <summary>Ticks just after every whole second.</summary>
     void Arm()
     {
-        var ms = 1000 - DateTime.Now.Millisecond + 10;
+        var ms = 1000 - clock.Now.Millisecond + 10;   // the clock's own seconds (the self-test shifts it)
         timer.Interval = TimeSpan.FromMilliseconds(ms);
         timer.Start();
     }
