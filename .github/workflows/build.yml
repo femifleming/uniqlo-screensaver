@@ -111,6 +111,21 @@ jobs:
         with: { name: windows-selftest, path: selftest-out }
       - uses: actions/upload-artifact@v4
         with: { name: windows-scr, path: out/UniqloScreensaver.scr }
+      - name: Installer test (as `irm | iex` does it, with the latest release)
+        if: github.ref == 'refs/heads/main'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ([scriptblock]::Create((Get-Content install-windows.ps1 -Raw))) -NoDialog
+          $d = Join-Path $env:LOCALAPPDATA 'UNIQLO SCREENSAVER'
+          if (-not (Test-Path "$d\UniqloScreensaver.scr")) { throw 'no .scr installed' }
+          if (-not (Test-Path "$d\media\uniqlock\uniqlock.json")) { throw 'no media installed' }
+          $r = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').'SCRNSAVE.EXE'
+          Write-Host "SCRNSAVE.EXE = $r"
+          if (-not $r -or -not (Test-Path $r)) { throw 'screen saver not selected' }
+          (Get-ChildItem "$d\media" -Recurse -File | Measure-Object).Count
+          & ([scriptblock]::Create((Get-Content install-windows.ps1 -Raw))) -Uninstall
+          if (Test-Path $d) { throw 'uninstall left files' }
       - name: Package with media
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
