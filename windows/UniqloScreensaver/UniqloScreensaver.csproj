@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Windows screen saver (UniqloScreensaver.exe, renamed to .scr on publish). WPF: MediaElement plays the
+       H.264 MP4 / MP3 media through Windows' own Media Foundation decoders. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <NoWarn>WFAC010</NoWarn>
+    <AssemblyName>UniqloScreensaver</AssemblyName>
+    <RootNamespace>UniqloScreensaver</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>UNIQLO SCREENSAVER (unofficial fan rebuild)</Product>
+    <Description>UNIQLO SCREENSAVER</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Uniqlock.Core\Uniqlock.Core.csproj" />
+    <!-- compiled from GermEffect.fx by fxc in CI (see .github/workflows/release.yml) -->
+    <EmbeddedResource Include="GermEffect.ps" Condition="Exists('GermEffect.ps')" LogicalName="GermEffect.ps" />
+  </ItemGroup>
+</Project>

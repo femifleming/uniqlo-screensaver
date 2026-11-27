@@ -1,0 +1,27 @@
+# media (released as a separate download, never committed)
+media/
+source/
+examples/
+*.mp4
+*.flv
+*.mp3
+*.webm
+*.ttf
+*.otf
+# the owner's local thumbnail (UNIQLO logo); the public build uses assets/saver-thumbnail.png
+assets/thumbnail.png
+# local-only machine state
+tools/Index.plist.backup
+tools/wayback_cdx.txt
+# build outputs
+build/
+dist/
+pkg/
+out/
+bin/
+obj/
+selftest-out/
+windows/UniqloScreensaver/GermEffect.ps
+*.zip
+.DS_Store
+__pycache__/

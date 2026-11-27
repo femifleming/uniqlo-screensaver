@@ -1,0 +1,132 @@
+# Builds the macOS .saver and the Windows .scr, runs the tests, and on a v* tag publishes the release:
+#   UNIQLO-SCREENSAVER-mac.zip       .saver with the media inside + installer
+#   UNIQLO-SCREENSAVER-windows.zip   .scr + media folder + installer
+#   UNIQLO-SCREENSAVER-mac-lite.zip  .saver without media (reads ~/Library/Application Support/UNIQLO SCREENSAVER/media)
+#   UniqloScreensaver.scr            the bare Windows screen saver (reads %LOCALAPPDATA%\UNIQLO SCREENSAVER\media)
+# The media is not in git: it comes from the "media-v1" release (UNIQLO-SCREENSAVER-media.zip).
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  MEDIA_TAG: media-v1
+  MEDIA_ASSET: UNIQLO-SCREENSAVER-media.zip
+
+jobs:
+  prepare:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+          gh release create "$GITHUB_REF_NAME" --title "UNIQLO SCREENSAVER ${GITHUB_REF_NAME#v}" --notes-file packaging/release-notes.md --latest
+
+  mac:
+    needs: [prepare]
+    if: always() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped')
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the .saver (no media)
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"; [[ "$GITHUB_REF" == refs/tags/v* ]] || VERSION=0.0.0-dev
+          VERSION=$VERSION ./build.sh saver
+          codesign -v "build/UNIQLO SCREENSAVER.saver"
+          lipo -info "build/UNIQLO SCREENSAVER.saver/Contents/MacOS/UniqloSaver"
+          mkdir -p dist && ditto -c -k --keepParent "build/UNIQLO SCREENSAVER.saver" dist/UNIQLO-SCREENSAVER-mac-lite.zip
+      - name: Check the scripts
+        run: |
+          bash -n install-mac.sh
+          python3 -m py_compile tools/*.py
+      - name: Package with media
+        if: startsWith(github.ref, 'refs/tags/v')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download "$MEDIA_TAG" -p "$MEDIA_ASSET" -D /tmp/m
+          ditto -x -k "/tmp/m/$MEDIA_ASSET" .
+          test -f media/uniqlock/uniqlock.json
+          VERSION="${GITHUB_REF_NAME#v}" ./build.sh saver
+          codesign -v "build/UNIQLO SCREENSAVER.saver"
+          P="pkg/UNIQLO SCREENSAVER"; mkdir -p "$P"
+          ditto "build/UNIQLO SCREENSAVER.saver" "$P/UNIQLO SCREENSAVER.saver"
+          cp install-mac.sh "$P/Install UNIQLO SCREENSAVER.command"; chmod +x "$P/Install UNIQLO SCREENSAVER.command"
+          cp packaging/README-mac.txt "$P/README.txt"
+          ditto -c -k --keepParent "$P" dist/UNIQLO-SCREENSAVER-mac.zip
+          ls -la dist
+          gh release upload "$GITHUB_REF_NAME" dist/UNIQLO-SCREENSAVER-mac.zip dist/UNIQLO-SCREENSAVER-mac-lite.zip --clobber
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-lite, path: dist/UNIQLO-SCREENSAVER-mac-lite.zip }
+
+  windows:
+    needs: [prepare]
+    if: always() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - name: Compile the germ shader
+        shell: pwsh
+        run: |
+          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter fxc.exe |
+                 Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName | Select-Object -Last 1
+          if (-not $fxc) { throw 'fxc.exe not found' }
+          & $fxc.FullName /nologo /T ps_2_0 /E main /Fo windows/UniqloScreensaver/GermEffect.ps windows/UniqloScreensaver/GermEffect.fx
+          if ($LASTEXITCODE -ne 0) { throw 'fxc failed' }
+      - name: Tests (UNIQLOCK schedule, a whole day per season)
+        run: dotnet run --project windows/Uniqlock.Tests -c Release
+      - name: Publish the .scr
+        shell: pwsh
+        run: |
+          $v = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.0.0' }
+          dotnet publish windows/UniqloScreensaver -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=$v -o out
+          if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
+          Copy-Item out/UniqloScreensaver.exe out/UniqloScreensaver.scr
+          Get-ChildItem out
+      - name: Self-test (scripted scenes with synthetic media, screenshots)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null; $env:Path += ';C:\ProgramData\chocolatey\bin' }
+          & bash windows/selftest/make-media.sh "$env:RUNNER_TEMP/stmedia"
+          if ($LASTEXITCODE -ne 0) { throw 'make-media failed' }
+          $p = Start-Process -FilePath out/UniqloScreensaver.exe -ArgumentList '/selftest', "`"$env:RUNNER_TEMP/stmedia`"", 'selftest-out' -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'self-test timed out' }
+          Get-Content selftest-out/selftest.log
+          Get-ChildItem selftest-out
+          if ($p.ExitCode -ne 0) { throw "self-test exit $($p.ExitCode)" }
+          if (-not (Test-Path selftest-out/s1-clock-wpf.png)) { throw 'no screenshots' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-selftest, path: selftest-out }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-scr, path: out/UniqloScreensaver.scr }
+      - name: Package with media
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download $env:MEDIA_TAG -p $env:MEDIA_ASSET -D "$env:RUNNER_TEMP/m"
+          $P = 'pkg/UNIQLO SCREENSAVER'
+          New-Item -ItemType Directory -Force $P | Out-Null
+          7z x "$env:RUNNER_TEMP/m/$env:MEDIA_ASSET" "-o$P" -y | Out-Null
+          if (-not (Test-Path "$P/media/uniqlock/uniqlock.json")) { throw 'media zip layout' }
+          Copy-Item out/UniqloScreensaver.scr $P
+          Copy-Item install-windows.ps1 $P
+          Copy-Item packaging/Install.cmd $P
+          Copy-Item packaging/README-windows.txt "$P/README.txt"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Push-Location pkg; 7z a -tzip -mx=1 ../dist/UNIQLO-SCREENSAVER-windows.zip 'UNIQLO SCREENSAVER' | Out-Null; Pop-Location
+          Copy-Item out/UniqloScreensaver.scr dist/
+          Get-ChildItem dist
+          gh release upload $env:GITHUB_REF_NAME dist/UNIQLO-SCREENSAVER-windows.zip dist/UniqloScreensaver.scr --clobber
