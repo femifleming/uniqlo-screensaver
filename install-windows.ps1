@@ -70,6 +70,7 @@ New-Item -ItemType Directory -Force -Path $Target | Out-Null
 Copy-Item (Join-Path $src 'UniqloScreensaver.scr') $Scr -Force
 & robocopy (Join-Path $src 'media') (Join-Path $Target 'media') /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Copying the media failed (robocopy $LASTEXITCODE)" }
+$global:LASTEXITCODE = 0   # robocopy's 1 means "copied", not an error
 Get-ChildItem $Target -Recurse -File | Unblock-File
 if ($tmp) { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 
