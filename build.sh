@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 B=build; rm -rf $B; mkdir -p $B
 NAME="UNIQLO SCREENSAVER"
-VERSION="${VERSION:-1.0.0}"
+VERSION="${VERSION:-1.0.1}"
 WHAT="${1:-all}"
 copy_media() {   # $1 = Resources dir
   if [ -d media ]; then rsync -a --exclude .DS_Store media/ "$1/media/"; fi

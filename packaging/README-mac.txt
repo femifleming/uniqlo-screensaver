@@ -8,7 +8,7 @@ INSTALL
      Options... has the sound switch.
 
   Or by hand: copy "UNIQLO SCREENSAVER.saver" to ~/Library/Screen Savers, then run once in Terminal:
-     xattr -dr com.apple.quarantine ~/Library/Screen\ Savers/UNIQLO\ SCREENSAVER.saver
+     /usr/bin/xattr -dr com.apple.quarantine ~/Library/Screen\ Savers/UNIQLO\ SCREENSAVER.saver
   (It is signed ad hoc, not notarised, so macOS blocks it until the download quarantine is cleared.)
 
 UNINSTALL

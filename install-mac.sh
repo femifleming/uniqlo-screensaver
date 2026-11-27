@@ -43,7 +43,7 @@ fi
 mkdir -p "$DEST"
 rm -rf "$DEST/$NAME.saver"
 ditto "$src" "$DEST/$NAME.saver"
-xattr -dr com.apple.quarantine "$DEST/$NAME.saver" 2>/dev/null || true
+/usr/bin/xattr -dr com.apple.quarantine "$DEST/$NAME.saver" 2>/dev/null || true
 pkill -x legacyScreenSaver 2>/dev/null || true   # so a running copy of an older version is reloaded
 
 echo

@@ -38,7 +38,7 @@ brew install --cask femifleming/tap/uniqlo-screensaver
 2. Right-click **Install UNIQLO SCREENSAVER.command** and choose **Open**, then **Open** again. Or copy `UNIQLO SCREENSAVER.saver` into `~/Library/Screen Savers` yourself.
 3. The screen saver is signed ad hoc, not notarised by Apple. If macOS says it "can't be opened" or "is damaged", run this once in Terminal:
    ```sh
-   xattr -dr com.apple.quarantine ~/Library/Screen\ Savers/UNIQLO\ SCREENSAVER.saver
+   /usr/bin/xattr -dr com.apple.quarantine ~/Library/Screen\ Savers/UNIQLO\ SCREENSAVER.saver
    ```
 4. Choose it in **System Settings > Screen Saver**.
 
