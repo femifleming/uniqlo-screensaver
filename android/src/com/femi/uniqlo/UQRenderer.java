@@ -78,7 +78,20 @@ public class UQRenderer implements GLSurfaceView.Renderer {
     // progress (which keeps requesting frames until it ends). At 60 fps the PowerVR SGX544 is saturated.
     private static volatile android.opengl.GLSurfaceView view;
     public static void attach(android.opengl.GLSurfaceView v) { view = v; }
-    public static void kick() { android.opengl.GLSurfaceView v = view; if (v != null) v.requestRender(); }
+    // capped at 30 fps (the films are 24/25 fps; wipes and fades look the same at 30): requests closer than
+    // 33 ms to the last frame are merged into one draw at the 33 ms mark
+    private static final long FRAME_MS = 33;
+    private static volatile long lastDrawMs = 0;
+    private static volatile boolean kickPending = false;
+    private static final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final Runnable deferred = new Runnable() { public void run() { kickPending = false; kick(); } };
+    public static void kick() {
+        android.opengl.GLSurfaceView v = view;
+        if (v == null) return;
+        long wait = lastDrawMs + FRAME_MS - android.os.SystemClock.uptimeMillis();
+        if (wait <= 0) v.requestRender();
+        else if (!kickPending) { kickPending = true; ui.postDelayed(deferred, wait); }
+    }
     private long lastSnap = 0; private int snapCount = 0;
     private final java.util.concurrent.ExecutorService snapIo = java.util.concurrent.Executors.newSingleThreadExecutor();
 
@@ -192,6 +205,7 @@ public class UQRenderer implements GLSurfaceView.Renderer {
 
     private long drawMax = 0, drawSum = 0; private int drawN = 0;
     @Override public void onDrawFrame(GL10 gl) {
+        lastDrawMs = android.os.SystemClock.uptimeMillis();
         perf();
         long t0 = System.nanoTime();
         drawFrame();
