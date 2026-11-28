@@ -3,6 +3,7 @@
 #   UNIQLO-SCREENSAVER-windows.zip   .scr + media folder + installer
 #   UNIQLO-SCREENSAVER-mac-lite.zip  .saver without media (reads ~/Library/Application Support/UNIQLO SCREENSAVER/media)
 #   UniqloScreensaver.scr            the bare Windows screen saver (reads %LOCALAPPDATA%\UNIQLO SCREENSAVER\media)
+#   UNIQLO-SCREENSAVER-android.apk   the Kindle Fire HD 7 / Android 4.4 app (android/; kiosk-setup.sh adds the media)
 # The media is not in git: it comes from the "media-v1" release (UNIQLO-SCREENSAVER-media.zip).
 name: build
 on:
@@ -145,3 +146,32 @@ jobs:
           Copy-Item out/UniqloScreensaver.scr dist/
           Get-ChildItem dist
           gh release upload $env:GITHUB_REF_NAME dist/UNIQLO-SCREENSAVER-windows.zip dist/UniqloScreensaver.scr --clobber
+
+  android:
+    needs: [prepare]
+    if: always() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Android SDK packages
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" "build-tools;34.0.0" "build-tools;30.0.3" "platforms;android-19" >/dev/null
+      - name: Build the APK (Kindle Fire HD 7 / Android 4.4)
+        env: { ANDROID_KEYSTORE_B64: '${{ secrets.ANDROID_KEYSTORE_B64 }}' }
+        run: |
+          # optional fixed signing key (secret), so releases can update an installed copy in place
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then echo "$ANDROID_KEYSTORE_B64" | base64 -d > android/debug.keystore; fi
+          V="${GITHUB_REF_NAME#v}"; [[ "$GITHUB_REF" == refs/tags/v* ]] || V=0.0.0
+          VNAME="$V" JAVA17="$JAVA_HOME" android/build.sh
+          bash -n android/kiosk-setup.sh && bash -n android/kiosk-undo.sh
+          mkdir -p dist && cp android/build/app.apk dist/UNIQLO-SCREENSAVER-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: UNIQLO-SCREENSAVER-android, path: dist/UNIQLO-SCREENSAVER-android.apk }
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/v')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release upload "$GITHUB_REF_NAME" dist/UNIQLO-SCREENSAVER-android.apk --clobber

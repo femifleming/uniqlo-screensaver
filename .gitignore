@@ -25,3 +25,5 @@ windows/UniqloScreensaver/GermEffect.ps
 *.zip
 .DS_Store
 __pycache__/
+# Android: the local signing key
+*.keystore

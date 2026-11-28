@@ -1,6 +1,6 @@
 # UNIQLO SCREENSAVER (fan rebuild)
 
-A native rebuild of the old Flash **UNIQLO SCREENSAVER** and **UNIQLOCK** for today's computers: a macOS screen saver (`.saver`) and a Windows screen saver (`.scr`).
+A native rebuild of the old Flash **UNIQLO SCREENSAVER** and **UNIQLOCK** for today's computers: a macOS screen saver (`.saver`) and a Windows screen saver (`.scr`). There is also an Android version that turns an old Kindle Fire tablet into a dedicated UNIQLO SCREENSAVER display (see [below](#on-a-kindle-fire-tablet)).
 
 It shuffles through the channels of the original line-up:
 
@@ -61,6 +61,18 @@ irm https://raw.githubusercontent.com/femifleming/uniqlo-screensaver/main/instal
 3. To change it later, go to **Settings > Personalization > Lock screen > Screen saver**. On Windows 10 you can also search the Start menu for "screen saver".
 
 To have it listed in the Screen Saver dropdown for every user, run the installer as administrator with `-SystemWide`. That also copies the `.scr` into `C:\Windows\System32`.
+
+## On a Kindle Fire tablet
+
+The [`android/`](android/) folder turns a **Kindle Fire HD 7** (3rd generation, 2013, Fire OS 4) into a display that runs UNIQLO SCREENSAVER and nothing else: always on, shuffling through every channel, with the real weather and time over WiFi, a 12-hour clock, one setting (brightness) and sound on the speaker or only in headphones when they're plugged in. No root, and one command undoes it.
+
+With the tablet on WiFi, **Enable ADB** turned on (Settings > Device Options > Developer Options) and plugged into a Mac or Linux computer that has `adb` (`brew install --cask android-platform-tools`), run:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/femifleming/uniqlo-screensaver/main/android/kiosk-setup.sh | bash
+```
+
+It downloads the app (`UNIQLO-SCREENSAVER-android.apk` in the release) and the media, copies them onto the tablet and starts it. Full instructions, the limits Fire OS sets, uninstalling and building from source are in [android/README.md](android/README.md).
 
 ## Settings
 
@@ -129,6 +141,7 @@ This downloads the original Flash files from the Internet Archive's [`uniqlock`]
 | `windows/Uniqlock.Core` | the UNIQLOCK schedule ported to C# (no UI), plus the playlists and screen saver arguments |
 | `windows/UniqloScreensaver` | the WPF screen saver: `/s`, `/p <hwnd>`, `/c`, multi-monitor, settings in `HKCU\Software\UNIQLO SCREENSAVER` |
 | `windows/Uniqlock.Tests` | runs each season through a simulated day and checks every second against the rules |
+| `android/` | the Kindle Fire / Android 4.4 port: the same engine in Java + OpenGL ES, and the kiosk scripts ([README](android/README.md)) |
 | `tools/` | the media pipeline (above) |
 | `media/uniqlock/uniqlock.json` | the playlist: per season `day`, `night`, `midnight`, `hour` (hour → film), `germ` |
 
